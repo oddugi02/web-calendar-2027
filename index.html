@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<title>2027 Web Calendar</title>
+<style>
+* { box-sizing: border-box; cursor: var(--site-cursor, url("assets/cursor.png") 6 5, auto); }
+html.opening-complete { --site-cursor: url("assets/cursor-after-opening.svg") 0 0, auto; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+body { font: 14px system-ui, sans-serif; }
+[hidden] { display: none !important; }
+#stage {
+  position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px;
+  overflow: hidden; transform: translate(-50%, -50%) scale(var(--stage-scale, 1));
+}
+#screen, #crt, #shade, video, .dialog-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+#screen { background: #808080; filter: url(#rgb); }
+video { object-fit: contain; background: black; }
+.intro-button {
+  position: absolute; top: 0; left: 0;
+  display: flex; align-items: center; gap: 5px; width: 200px; height: 79px; padding: 4px 7px;
+  color: #080808; background: #bfbfbf;
+  border: 3px outset #ddd; box-shadow: 3px 3px 0 #080808;
+  font: 900 42px "Courier New", monospace; letter-spacing: -3px;
+}
+.intro-button:active { border-style: inset; box-shadow: 1px 1px 0 #080808; }
+.intro-button::before { content: ""; flex: 0 0 64px; height: 61px; }
+#start::before { background: url("assets/start.jpg") -9px -9px / 200px 79px no-repeat; }
+#skip { top: 40px; right: 44px; left: auto; }
+#skip::before {
+  flex-basis: 51px; height: 28px; margin: 0 6px 0 7px;
+  background: currentColor;
+  clip-path: polygon(0 0, 43% 50%, 0 100%, 0 0, 43% 0, 86% 50%, 43% 100%, 43% 0, 89% 0, 100% 0, 100% 100%, 89% 100%, 89% 0);
+}
+.artwork { position: absolute; inset: 0; background: #000; }
+.artwork img, .dialog img { display: block; width: 100%; height: 100%; }
+.hotspot {
+  position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h);
+  border: 0; border-radius: 9px; background: transparent; padding: 0;
+}
+.hotspot:active, .hotspot[data-pressed] {
+  background: #0003; box-shadow: inset 0 3px 7px #0009;
+  transform: translateY(2px) scale(.98);
+}
+.month-dates {
+  position: absolute; left: 1544px; top: 212px; width: 336px;
+  color: #686868; font: italic 800 18px "Frutiger LT Std", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.date-grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: 46px; grid-auto-rows: 54px; }
+.date-grid > * { display: grid; place-items: center; }
+.date-grid button {
+  justify-self: center; align-self: center; width: 36px; height: 36px;
+  border: 0; border-radius: 5px; padding: 0; font: inherit;
+  position: relative; color: inherit; background: transparent;
+}
+.date-grid button:focus-visible { outline-color: #172365; outline-offset: 2px; }
+.date-grid button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #172365; }
+.date-grid button[data-kind="holiday"] { color: #172365; background: #7d91ff; }
+.date-grid button[data-kind="observance"] { color: #172365; background: #c6d6ff; }
+.date-grid button:hover { outline: 1px solid #7d91ff; }
+.date-marks {
+  position: absolute; left: 3px; right: 3px; bottom: 3px; height: 12px;
+  display: flex; overflow: hidden; border: 1px solid #254c595e;
+  border-radius: 2px 2px 5px 5px; pointer-events: none;
+}
+.date-marks .event-dot {
+  flex: 1; min-width: 0; height: 100%; border-radius: 0;
+  background: linear-gradient(#ffffff62, transparent 55%), var(--event-color);
+}
+.date-grid button[data-personal] { padding-bottom: 11px; }
+.event-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--event-color); }
+[data-color="green"] { --event-color: #67bd49; }
+[data-color="yellow"] { --event-color: #edcf36; }
+[data-color="orange"] { --event-color: #f28c3b; }
+[data-color="pink"] { --event-color: #ed70a7; }
+.month-nav { position: absolute; left: 1544px; top: 166px; width: 336px; display: flex; justify-content: space-between; }
+.month-nav button, .event-panel button {
+  border: 1px solid #9bb2c8; border-radius: 4px; padding: 5px 9px;
+  background: linear-gradient(#fff, #e0edf7); color: #234361; font: inherit;
+}
+.month-nav button:disabled { opacity: .42; }
+.event-panel {
+  color: #172365; background: #f2f6ff; border: 1px solid #a9bbeb;
+  margin-top: 14px; padding: 12px; font: 16px system-ui, sans-serif;
+}
+.event-panel h2 { margin: 0 0 8px; font-size: 17px; }
+.event-panel p { margin: 0 0 8px; }
+.event-list { display: grid; gap: 6px; max-height: 115px; overflow: auto; padding: 0; margin: 0 0 8px; }
+.event-list li { display: flex; align-items: center; gap: 8px; }
+.event-list li span:nth-child(2) { flex: 1; overflow-wrap: anywhere; }
+.event-list .event-dot { flex: 0 0 10px; height: 10px; }
+#eventForm { display: grid; gap: 8px; }
+#eventTitle { width: 100%; padding: 6px; font: inherit; }
+.event-colors { display: flex; justify-content: space-between; gap: 4px; margin: 0; padding: 4px; border: 0; }
+
+.event-colors label { position:relative; display:grid; place-items:center; align-content:center; gap:5px; flex:1; min-height:52px; font-size:12px; border:1px solid #89aab6; border-radius:5px; background:linear-gradient(#fff,var(--event-color)); }
+.event-colors input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; }
+.event-colors label:has(:checked) { box-shadow:inset 0 0 0 2px #174663,0 0 8px #a7f7ff; }
+.event-colors label:has(:focus-visible) { outline:2px solid #174663; }
+.event-colors .event-dot { display:none; }
+.date-grid button {
+  width:42px; height:44px; border:1px solid #5a9fc284; border-radius:9px;
+  background:linear-gradient(175deg,#fffffff5 0%,#e3faff 48%,#c5e5f3 53%,#edfaffdf 100%);
+  color:#24495a; box-shadow:inset 0 1px 0 white,0 2px 3px #24648a32;
+}
+.date-grid button[data-kind="holiday"] { background:linear-gradient(#e3e8ff,#7d91ff 62%); }
+.date-grid button[data-kind="observance"] { background:linear-gradient(#fff,#c6d6ff 62%); }
+.date-grid button[aria-current="date"] { border-color:#188b72; box-shadow:inset 0 0 0 2px #6cf2ba,0 0 10px #7affb8; }
+.date-grid button[aria-current="date"]:not([data-kind]) { background:linear-gradient(#faffec,#7effba 53%,#48d6b8 55%,#a5f7ee); }
+.date-grid button:hover { box-shadow:inset 0 0 9px white,0 0 8px #75dfff; }
+.date-grid button:active,.event-colors label:active,.month-nav button:active { transform:translateY(2px) scale(.96); box-shadow:inset 0 3px 7px #27628265; }
+@media (prefers-reduced-motion:no-preference) {
+  .date-grid button,.event-colors label,.month-nav button { transition:transform 230ms cubic-bezier(.2,1.5,.4,1),box-shadow 160ms; }
+}
+.month-nav button { border-radius:999px; background:linear-gradient(white,#c8f9fc 48%,#85cedf 52%,#d7faff); }
+.event-panel { background:radial-gradient(ellipse at 15% 0%,#fff 0,transparent 45%),linear-gradient(145deg,#e9fcfff2,#c2efe5ef); backdrop-filter:blur(12px); border:1px solid #eaffff; border-radius:14px; box-shadow:inset 0 1px 2px white,0 5px 15px #144b6955; }
+
+@media (hover: hover) {
+  .windows-hover:hover {
+    border: 1px solid #cdeeffd9;
+    border-radius: 0;
+    background: #64b5ef35;
+    box-shadow: inset 0 0 0 1px #f0faff30;
+  }
+}
+.dialog-layer { display: grid; place-items: center; background: #0005; }
+.dialog { position: relative; width: 1060px; aspect-ratio: 1060.69 / 686.18; }
+#crt {
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, #0000000c 0 1px, transparent 1px 4px),
+              radial-gradient(ellipse at center, transparent 66%, #0003);
+}
+#shade { background: black; opacity: 0; pointer-events: none; transition: opacity 480ms ease; }
+#shade.dark { opacity: 1; }
+#retry { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; }
+button:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { #shade { transition: none; } }
+</style>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <filter id="rgb" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/>
+    <feOffset dx="0.85" result="red"/>
+    <feColorMatrix in="SourceGraphic" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green"/>
+    <feColorMatrix in="SourceGraphic" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"/>
+    <feOffset dx="-0.85" result="blue"/>
+    <feBlend in="red" in2="green" mode="screen" result="rg"/>
+    <feBlend in="rg" in2="blue" mode="screen"/>
+  </filter>
+</svg>
+<div id="stage">
+<main id="screen">
+  <button id="start" class="intro-button" type="button" aria-label="Play opening">Start</button>
+  <video id="opening" src="assets/opening.mp4" playsinline preload="auto" hidden></video>
+  <button id="skip" class="intro-button" type="button" aria-label="Skip opening" aria-keyshortcuts="F9" hidden>Skip</button>
+  <section id="desktop" class="artwork" aria-label="Home screen" hidden>
+    <img src="assets/asset-1.svg" alt="">
+    <button id="enter" class="hotspot" aria-label="Start" style="--x:82.17%;--y:61.79%;--w:14.61%;--h:8.26%"></button>
+    <span class="hotspot windows-hover" role="img" aria-label="Information" style="--x:9.8%;--y:16.5%;--w:8.9%;--h:12%"></span>
+    <button id="logout" class="hotspot windows-hover" aria-label="Log Out" style="--x:24.5%;--y:25.5%;--w:6.9%;--h:12.6%"></button>
+  </section>
+  <section id="calendar" class="artwork" aria-label="2027 Calendar" hidden>
+    <img src="assets/asset-5.svg" alt="">
+    <button id="home" class="hotspot" aria-label="Home" style="--x:1.78%;--y:3.18%;--w:14.67%;--h:8.3%"></button>
+    <button id="calendarClose" class="hotspot" aria-label="Return to home" style="--x:96.5%;--y:3.61%;--w:1.875%;--h:3.333%"></button>
+  </section>
+  <section id="month" class="artwork" aria-label="Monthly calendar" hidden>
+    <img id="monthImage" alt="">
+    <button id="monthClose" class="hotspot" aria-label="Return to month list"></button>
+    <div id="monthTools"></div>
+    <nav class="month-nav" aria-label="Month navigation">
+      <button id="previousMonth" type="button">‹ Previous month</button>
+      <button id="nextMonth" type="button">Next month ›</button>
+    </nav>
+    <div class="month-dates">
+      <div id="dateGrid" class="date-grid"></div>
+      <section id="dateDetails" class="event-panel" aria-labelledby="selectedDate" hidden>
+        <h2 id="selectedDate"></h2>
+        <p id="holidayName" lang="en" role="status" hidden></p>
+        <ul id="eventList" class="event-list" aria-label="Personal events" hidden></ul>
+        <button id="addEvent" type="button">+ Personal events</button>
+        <form id="eventForm" hidden>
+          <label for="eventTitle">Event name</label>
+          <input id="eventTitle" type="text" dir="auto" maxlength="80" required>
+          <fieldset class="event-colors"><legend>Color</legend>
+            <label data-color="green"><input type="radio" name="color" value="green" checked><span class="event-dot" aria-hidden="true"></span>Lime</label>
+            <label data-color="yellow"><input type="radio" name="color" value="yellow"><span class="event-dot" aria-hidden="true"></span>Lemon</label>
+            <label data-color="orange"><input type="radio" name="color" value="orange"><span class="event-dot" aria-hidden="true"></span>Orange</label>
+            <label data-color="pink"><input type="radio" name="color" value="pink"><span class="event-dot" aria-hidden="true"></span>Pink</label>
+          </fieldset>
+          <div><button type="submit">Save</button> <button id="cancelEvent" type="button">Cancel</button></div>
+        </form>
+        <p id="eventStatus" role="status" hidden></p>
+      </section>
+    </div>
+  </section>
+  <section id="confirm" class="dialog-layer" role="dialog" aria-modal="true" aria-label="Log Out" hidden>
+    <div class="dialog">
+      <img src="assets/asset-4.svg" alt="">
+      <button id="close" class="hotspot" aria-label="Close" style="--x:89.75%;--y:4.05%;--w:4.55%;--h:7.03%"></button>
+      <button id="cancel" class="hotspot" aria-label="Cancel" style="--x:29.51%;--y:78.44%;--w:18.34%;--h:8.97%"></button>
+      <button id="confirmLogout" class="hotspot windows-hover" aria-label="Log Out" style="--x:52.25%;--y:78.45%;--w:18.34%;--h:8.97%"></button>
+    </div>
+  </section>
+</main>
+<div id="crt" aria-hidden="true"></div>
+<div id="shade" aria-hidden="true"></div>
+<button id="retry" hidden>Play video</button>
+</div>
+<section id="archiveLayer" class="aero-space" aria-label="Archive windows" hidden>
+  <div id="aeroWindows"></div>
+  <dialog id="aeroRecord" class="aero-record aero-glass" aria-labelledby="aeroRecordTitle">
+    <h2 id="aeroRecordTitle">Add Record</h2>
+    <form id="aeroForm">
+      <div id="archiveFields"></div>
+      <label>Title <input name="title" maxlength="120" required dir="auto"></label>
+      <label>Date (optional) <input name="date" type="date"></label>
+      <label>Note <textarea name="note" maxlength="2000" dir="auto"></textarea></label>
+      <p id="aeroStatus" role="status"></p>
+      <div class="aero-controls"><button type="button" id="aeroCancel" class="aero-gel">Cancel</button><button class="aero-gel">Save</button></div>
+    </form>
+  </dialog>
+  <div id="aeroNotice" role="status" style="position:absolute;left:12px;bottom:20px"></div>
+</section>
+<script src="spotify-catalog.js"></script>
+<script src="music-window.js"></script>
+<script src="archive-shell.js"></script>
+<script>
+const get = id => document.getElementById(id);
+const stage = get('stage');
+const start = get('start');
+const video = get('opening');
+const skip = get('skip');
+const desktop = get('desktop');
+const calendar = get('calendar');
+const monthView = get('month');
+const monthImage = get('monthImage');
+const monthClose = get('monthClose');
+const monthTools = get('monthTools');
+const dateGrid = get('dateGrid');
+const holidayName = get('holidayName');
+const dialog = get('confirm');
+const shade = get('shade');
+const retry = get('retry');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+let animation;
+
+function fitStage() {
+  const scale = Math.min(innerWidth / stage.clientWidth, innerHeight / stage.clientHeight);
+  stage.style.setProperty('--stage-scale', scale);
+}
+
+window.addEventListener('resize', fitStage);
+fitStage();
+
+function floatButton(button, path) {
+  const began = performance.now();
+
+  function frame(now) {
+    const time = now - began;
+    const width = Math.max(0, stage.clientWidth - button.offsetWidth);
+    const height = Math.max(0, stage.clientHeight - button.offsetHeight);
+    const x = 0.5 + 0.46 * Math.sin(time / path.xPeriod + path.xPhase);
+    const y = 0.5 + 0.44 * Math.sin(time / path.yPeriod + path.yPhase);
+    const left = reducedMotion.matches ? path.stillX : x;
+    const top = reducedMotion.matches ? path.stillY : y;
+    button.style.transform = 'translate(' + width * left + 'px,' + height * top + 'px)';
+    animation = requestAnimationFrame(frame);
+  }
+
+  frame(began);
+}
+
+const startPath = { xPeriod: 3150, yPeriod: 4230, xPhase: 0, yPhase: 0.8, stillX: 0.5, stillY: 0.5 };
+
+function showStart(focus = false) {
+  start.disabled = false;
+  start.hidden = false;
+  floatButton(start, startPath);
+  if (focus) start.focus();
+}
+
+async function fadeToBlack() {
+  shade.classList.add('dark');
+  await wait(reducedMotion.matches ? 0 : 480);
+}
+
+async function playOpening(resumeTime = 0) {
+  retry.hidden = true;
+  video.hidden = false;
+  try {
+    if (resumeTime > 0) video.currentTime = resumeTime;
+    await video.play();
+    if (!video.hidden) skip.hidden = false;
+    shade.classList.remove('dark');
+  } catch (error) {
+    if (error.name === 'NotAllowedError') {
+      retry.hidden = false;
+      retry.focus();
+      return;
+    }
+    video.hidden = true;
+    shade.classList.remove('dark');
+    showStart(true);
+  }
+}
+
+start.onclick = async () => {
+  start.disabled = true;
+  await fadeToBlack();
+  cancelAnimationFrame(animation);
+  start.hidden = true;
+  await wait(360);
+  await playOpening();
+};
+
+retry.onclick = () => playOpening();
+
+function finishOpening() {
+  document.documentElement.classList.add('opening-complete');
+  video.pause();
+  video.hidden = true;
+  skip.hidden = true;
+  desktop.hidden = false;
+  get('enter').focus();
+}
+
+skip.onclick = finishOpening;
+video.onended = finishOpening;
+
+document.addEventListener('keydown', event => {
+  if (event.key !== 'F9' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+      skip.hidden || video.paused || video.ended) return;
+  event.preventDefault();
+  finishOpening();
+});
+
+get('enter').onclick = async event => {
+  const button = event.currentTarget;
+  if (button.hasAttribute('data-pressed')) return;
+  button.setAttribute('data-pressed', '');
+  desktop.inert = true;
+  await wait(120);
+  desktop.hidden = true;
+  desktop.inert = false;
+  button.removeAttribute('data-pressed');
+  calendar.hidden = false;
+  get('home').focus();
+};
+
+function returnHome() {
+  calendar.hidden = true;
+  desktop.hidden = false;
+  get('enter').focus();
+}
+
+get('home').onclick = returnHome;
+get('calendarClose').onclick = returnHome;
+
+const monthLayouts = [
+  {"close":[1852.84,38.97],"tools":[836.48,43.58]},
+  {"close":[1852.84,38.96],"tools":[1007.95,43.58]},
+  {"close":[1852.85,38.97],"tools":[1007.95,43.58]},
+  {"close":[1852.84,38.51],"tools":[1007.95,43.58]},
+  {"close":[1852.84,38.97],"tools":[870.64,43.58]},
+  {"close":[1852.84,38.97],"tools":[1007.95,43.58]},
+  {"close":[1852.84,38.97],"tools":[1007.95,43.58]},
+  {"close":[1852.84,38.97],"tools":[1007.95,43.58]},
+  {"close":[1852.84,38.97],"tools":[1007.95,43.58]},
+  {"close":[1852.84,38.96],"tools":[1007.95,43.58]},
+  {"close":[1852.84,38.97],"tools":[1007.95,43.58]},
+  {"close":[1852.84,38.97],"tools":[1007.95,43.58]}
+];
+const toolNames = ['Book', 'Movie', 'Image', 'Music', 'Memo'];
+const thumbnails = [];
+const previousMonth = get('previousMonth');
+const nextMonth = get('nextMonth');
+const dateDetails = get('dateDetails');
+const eventForm = get('eventForm');
+const eventTitle = get('eventTitle');
+const addEvent = get('addEvent');
+const eventList = get('eventList');
+const eventStatus = get('eventStatus');
+const eventColors = new Set(['green', 'yellow', 'orange', 'pink']);
+const eventStorageKey = 'web-calendar-2027.personal-events';
+let currentMonth;
+let selectedDay;
+let editingEvent = null;
+let personalEvents = loadEvents();
+
+const calendarYear = 2027;
+const monthFormatter = new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' });
+const monthName = month => monthFormatter.format(Date.UTC(calendarYear, month - 1, 1));
+// Korea Astronomy and Space Science Institute's published 2027 calendar.
+const koreanHolidays = {
+  '1-1': "New Year's Day",
+  '2-6': 'Seollal Holiday',
+  '2-7': 'Seollal (Lunar New Year)',
+  '2-8': 'Seollal Holiday',
+  '2-9': 'Substitute Holiday for Seollal',
+  '3-1': 'March 1st Independence Movement Day',
+  '5-1': 'Labor Day',
+  '5-3': 'Substitute Holiday for Labor Day',
+  '5-5': "Children's Day",
+  '5-13': "Buddha's Birthday",
+  '6-6': 'Memorial Day',
+  '7-17': 'Constitution Day',
+  '7-19': 'Substitute Holiday for Constitution Day',
+  '8-15': 'Liberation Day',
+  '8-16': 'Substitute Holiday for Liberation Day',
+  '9-14': 'Chuseok Holiday',
+  '9-15': 'Chuseok',
+  '9-16': 'Chuseok Holiday',
+  '10-3': 'National Foundation Day',
+  '10-4': 'Substitute Holiday for National Foundation Day',
+  '10-9': 'Hangul Day',
+  '10-11': 'Substitute Holiday for Hangul Day',
+  '12-25': 'Christmas Day',
+  '12-27': 'Substitute Holiday for Christmas Day'
+};
+
+const observances = {
+  '4-5': 'Arbor Day',
+  '5-8': "Parent's Day",
+  '5-15': "Teacher's Day",
+  '10-1': 'Armed Forces Day',
+  '10-31': 'Halloween',
+  '12-3': "People's Sovereignty Day",
+  '12-24': 'Christmas Eve',
+  '12-31': "New Year's Eve"
+};
+
+function loadEvents() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(eventStorageKey) || '[]');
+    if (!Array.isArray(stored)) return [];
+    return stored.filter(event => event && typeof event.date === 'string' &&
+      typeof event.title === 'string' && eventColors.has(event.color));
+  } catch {
+    return [];
+  }
+}
+
+function saveEvents() {
+  try {
+    localStorage.setItem(eventStorageKey, JSON.stringify(personalEvents));
+    eventStatus.hidden = true;
+  } catch {
+    eventStatus.textContent = 'Browser storage is unavailable. Changes will last until this page closes.';
+    eventStatus.hidden = false;
+  }
+}
+
+function makeDot(color) {
+  const dot = document.createElement('span');
+  dot.className = 'event-dot';
+  dot.dataset.color = color;
+  dot.setAttribute('aria-hidden', 'true');
+  return dot;
+}
+
+function dateKey(day) {
+  return currentMonth + '-' + day;
+}
+
+function selectDate(day) {
+  selectedDay = day;
+  const date = dateKey(day);
+  get('selectedDate').textContent = monthName(currentMonth) + ' ' + day;
+  holidayName.textContent = koreanHolidays[date] || observances[date] || '';
+  holidayName.hidden = !holidayName.textContent;
+  dateDetails.hidden = false;
+  closeEventForm();
+  for (const button of dateGrid.querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.day) === day));
+  }
+
+  const entries = [];
+  personalEvents.forEach((event, index) => {
+    if (event.date !== date) return;
+    const item = document.createElement('li');
+    const title = document.createElement('span');
+    title.textContent = event.title;
+    title.dir = "auto";
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Delete';
+    remove.setAttribute('aria-label', 'Delete ' + event.title);
+    remove.onclick = () => {
+      personalEvents.splice(index, 1);
+      saveEvents();
+      refreshSelectedDate();
+    };
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.textContent = 'Edit';
+    edit.setAttribute('aria-label', 'Edit ' + event.title);
+    edit.onclick = () => openEventForm(index);
+    item.append(makeDot(event.color), title, edit, remove);
+    entries.push(item);
+  });
+  eventList.replaceChildren(...entries);
+  eventList.hidden = entries.length === 0;
+}
+
+function closeEventForm() {
+  editingEvent = null;
+  eventForm.reset();
+  eventForm.hidden = true;
+  addEvent.hidden = false;
+}
+
+function refreshSelectedDate() {
+  renderDates(currentMonth);
+  selectDate(selectedDay);
+  addEvent.focus();
+}
+
+function openEventForm(index = null) {
+  editingEvent = index;
+  const existing = personalEvents[index];
+  eventTitle.value = existing?.title || '';
+  eventForm.elements.color.value = existing?.color || 'green';
+  addEvent.hidden = true;
+  eventForm.hidden = false;
+  eventTitle.focus();
+}
+
+addEvent.onclick = () => openEventForm();
+
+get('cancelEvent').onclick = () => {
+  closeEventForm();
+  addEvent.focus();
+};
+
+eventForm.onsubmit = event => {
+  event.preventDefault();
+  const title = eventTitle.value.trim();
+  const color = new FormData(eventForm).get('color');
+  if (!title || !eventColors.has(color)) return;
+  const entry = { date: dateKey(selectedDay), title, color };
+  if (editingEvent === null) personalEvents.push(entry);
+  else personalEvents[editingEvent] = entry;
+  saveEvents();
+  refreshSelectedDate();
+};
+
+function renderDates(month) {
+  const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const firstWeekday = new Date(Date.UTC(calendarYear, month - 1, 1)).getUTCDay();
+  const days = new Date(Date.UTC(calendarYear, month, 0)).getUTCDate();
+  const today = new Date();
+  const isCurrentMonth = today.getFullYear() === calendarYear && today.getMonth() === month - 1;
+  const headers = weekdays.map(name => {
+    const header = document.createElement('span');
+    header.textContent = name[0];
+    header.setAttribute('aria-label', name);
+    header.lang = 'en';
+    return header;
+  });
+  const cells = Array.from({ length: 42 }, (_, index) => {
+    const day = index - firstWeekday + 1;
+    if (day < 1 || day > days) {
+      const empty = document.createElement('span');
+      empty.setAttribute('aria-hidden', 'true');
+      return empty;
+    }
+    const date = dateKey(day);
+    const holiday = koreanHolidays[date];
+    const observance = observances[date];
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = day;
+    button.dataset.day = day;
+    if (isCurrentMonth && today.getDate() === day) button.setAttribute('aria-current', 'date');
+    if (holiday || observance) button.dataset.kind = holiday ? 'holiday' : 'observance';
+    const events = personalEvents.filter(event => event.date === date);
+    const label = monthName(month) + ' ' + day +
+      (holiday ? ', public holiday' : observance ? ', observance' : '') +
+      (events.length ? ', personal events: ' + events.length : '');
+    button.setAttribute('aria-label', label);
+    button.setAttribute('aria-controls', 'dateDetails');
+    button.setAttribute('aria-pressed', 'false');
+    button.onclick = () => selectDate(day);
+    if (events.length) {
+      button.dataset.personal = '';
+      const marks = document.createElement('span');
+      marks.className = 'date-marks';
+      marks.append(...[...new Set(events.map(event => event.color))].map(makeDot));
+      button.append(marks);
+    }
+    return button;
+  });
+  dateGrid.replaceChildren(...headers, ...cells);
+}
+
+function placeHotspot(element, x, y, width, height) {
+  element.style.setProperty('--x', x / 19.2 + '%');
+  element.style.setProperty('--y', y / 10.8 + '%');
+  element.style.setProperty('--w', width / 19.2 + '%');
+  element.style.setProperty('--h', height / 10.8 + '%');
+}
+
+function openMonth(number, moveFocus = true) {
+  const layout = monthLayouts[number - 1];
+  if (!layout) return;
+  archiveShell.reset();
+  currentMonth = number;
+  dateDetails.hidden = true;
+  previousMonth.disabled = number === 1;
+  nextMonth.disabled = number === monthLayouts.length;
+  monthView.setAttribute('aria-label', monthName(number) + ' ' + calendarYear + ' calendar');
+  monthImage.src = 'assets/month-' + number + '.svg';
+  renderDates(number);
+  placeHotspot(monthClose, ...layout.close, 36, 36);
+  monthTools.replaceChildren(...toolNames.map((name, index) => {
+    const tool = document.createElement('button');
+    tool.className = 'hotspot windows-hover';
+    tool.type = 'button';
+    if (name === 'Music') tool.onclick = () => openArchive(name, tool);
+    else tool.setAttribute('aria-disabled', 'true');
+    tool.setAttribute('aria-label', name);
+    placeHotspot(tool, layout.tools[0], layout.tools[1] + index * 82.975, 104, 40);
+    return tool;
+  }));
+  calendar.hidden = true;
+  monthView.hidden = false;
+  if (moveFocus || document.activeElement?.disabled) monthClose.focus();
+}
+
+function closeMonth() {
+  archiveShell.reset();
+  monthView.hidden = true;
+  calendar.hidden = false;
+  thumbnails[currentMonth - 1].focus();
+}
+
+for (let index = 0; index < monthLayouts.length; index += 1) {
+  const thumbnail = document.createElement('button');
+  thumbnail.className = 'hotspot';
+  thumbnail.setAttribute('aria-label', monthName(index + 1));
+  placeHotspot(thumbnail, (index % 4) * 480, Math.floor(index / 4) * 360, 480, 360);
+  thumbnail.onclick = () => openMonth(index + 1);
+  thumbnails.push(thumbnail);
+  calendar.insertBefore(thumbnail, get('home'));
+}
+
+previousMonth.onclick = () => openMonth(currentMonth - 1, false);
+nextMonth.onclick = () => openMonth(currentMonth + 1, false);
+monthClose.onclick = closeMonth;
+monthView.onkeydown = event => {
+  if (event.key === 'Escape') closeMonth();
+};
+
+get('logout').onclick = () => {
+  desktop.inert = true;
+  dialog.hidden = false;
+  get('cancel').focus();
+};
+
+function closeDialog(restoreFocus = true) {
+  dialog.hidden = true;
+  desktop.inert = false;
+  if (restoreFocus) get('logout').focus();
+}
+
+get('cancel').onclick = () => closeDialog();
+get('close').onclick = () => closeDialog();
+dialog.onkeydown = event => {
+  if (event.key === 'Escape') closeDialog();
+  if (event.key !== 'Tab') return;
+  const buttons = [...dialog.querySelectorAll('button')];
+  const next = (buttons.indexOf(document.activeElement) + (event.shiftKey ? 2 : 1)) % 3;
+  event.preventDefault();
+  buttons[next].focus();
+};
+
+get('confirmLogout').onclick = async () => {
+  dialog.inert = true;
+  await fadeToBlack();
+  closeDialog(false);
+  desktop.hidden = true;
+  video.currentTime = 0;
+  dialog.inert = false;
+  showStart(true);
+  shade.classList.remove('dark');
+};
+
+let soundContext;
+document.addEventListener('click', async event => {
+  if (event.target.closest('.aero-space')) return;
+  const control = event.target.closest('button, summary, .event-colors label');
+  if (!control || control.disabled || !window.AudioContext) return;
+  try {
+    soundContext ??= new AudioContext();
+    if (soundContext.state === 'suspended') await soundContext.resume();
+    const time = soundContext.currentTime;
+    const drop = control.closest('.date-grid');
+    const chime = control.type === 'submit';
+    const frequencies = chime ? [760, 1140] : [drop ? 500 : 660];
+    frequencies.forEach((frequency, index) => {
+      const tone = soundContext.createOscillator();
+      const gain = soundContext.createGain();
+      const begins = time + index * 0.035;
+      tone.frequency.setValueAtTime(frequency, begins);
+      if (drop) tone.frequency.exponentialRampToValueAtTime(980, begins + 0.10);
+      gain.gain.setValueAtTime(0.001, begins);
+      gain.gain.exponentialRampToValueAtTime(0.045, begins + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, begins + 0.18);
+      tone.connect(gain).connect(soundContext.destination);
+      tone.start(begins);
+      tone.stop(begins + 0.19);
+    });
+  } catch {}
+});
+
+const screenStorageKey = 'web-calendar-2027.screen';
+window.addEventListener('pagehide', () => {
+  let state = { screen: 'start' };
+  if (!video.hidden) state = { screen: 'opening', time: video.currentTime };
+  else if (!monthView.hidden) state = {
+    screen: 'month', month: currentMonth, day: dateDetails.hidden ? null : selectedDay,
+    archive: archiveShell.activeCategory()
+  };
+  else if (!calendar.hidden) state = { screen: 'calendar' };
+  else if (!desktop.hidden) state = { screen: dialog.hidden ? 'home' : 'logout' };
+  state.openingComplete = document.documentElement.classList.contains('opening-complete');
+  try { sessionStorage.setItem(screenStorageKey, JSON.stringify(state)); } catch {}
+});
+
+function restoreScreen() {
+  let state;
+  try { state = JSON.parse(sessionStorage.getItem(screenStorageKey)); } catch {}
+  if (state?.openingComplete === true || ['home', 'logout', 'calendar', 'month'].includes(state?.screen)) {
+    document.documentElement.classList.add('opening-complete');
+  }
+  if (state?.screen === 'month' && Number.isInteger(state.month) && monthLayouts[state.month - 1]) {
+    start.hidden = true;
+    openMonth(state.month);
+    if (Number.isInteger(state.day) && state.day >= 1 &&
+        state.day <= new Date(Date.UTC(calendarYear, state.month, 0)).getUTCDate()) selectDate(state.day);
+    const toolIndex = toolNames.indexOf(state.archive);
+    if (toolIndex >= 0) openArchive(state.archive, monthTools.children[toolIndex]);
+  } else if (state?.screen === 'calendar') {
+    start.hidden = true;
+    calendar.hidden = false;
+  } else if (state?.screen === 'home' || state?.screen === 'logout') {
+    start.hidden = true;
+    desktop.hidden = false;
+    if (state.screen === 'logout') get('logout').onclick();
+  } else if (state?.screen === 'opening') {
+    start.hidden = true;
+    playOpening(Number.isFinite(state.time) ? state.time : 0);
+  } else {
+    showStart();
+  }
+}
+
+const archiveShell = createArchiveShell({ monthName });
+function openArchive(category, opener) {
+  archiveShell.open(category, currentMonth, opener);
+}
+
+restoreScreen();
+</script>
+</html>
