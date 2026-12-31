@@ -1,8 +1,12 @@
 function createMusicWindow({ container, monthKey, records, add, edit, remove, close }) {
   const tabs = ['Now Playing', 'Monthly Playlist', 'Listening Log'];
+  const isLocalTrack = track =>
+    /^assets\/audio\/(?:[\w-]+\/)*[\w .()-]+\.(?:mp3|m4a|wav|ogg|flac|aac|opus)$/i.test(track?.file || '');
+  const isExternalTrack = track => {
+    try { return new URL(track?.link).protocol === 'https:'; } catch { return false; }
+  };
   const playlist = (monthlyPlaylists[monthKey] || []).filter(track =>
-    track && typeof track.title === 'string' &&
-    /^assets\/audio\/(?:[\w-]+\/)*[\w .()-]+\.(?:mp3|m4a|wav|ogg|flac|aac|opus)$/i.test(track.file || ''));
+    track && typeof track.title === 'string' && (isLocalTrack(track) || isExternalTrack(track)));
   const audio = document.createElement('audio');
   audio.preload = 'metadata';
   audio.volume = .43;
@@ -43,6 +47,12 @@ function createMusicWindow({ container, monthKey, records, add, edit, remove, cl
     const track = playlist[index];
     if (!track || disposed) return;
     status = '';
+    if (!isLocalTrack(track)) {
+      window.open(track.link, '_blank', 'noopener,noreferrer');
+      selected = index;
+      render();
+      return;
+    }
     if (selected !== index || !audio.getAttribute('src')) audio.src = track.file;
     selected = index;
     audio.play().catch(error => {
@@ -125,7 +135,7 @@ function createMusicWindow({ container, monthKey, records, add, edit, remove, cl
     if (!playlist.length) content.append(make('p', 'No audio files are available for this month.'));
     playlist.forEach((track, index) => {
       const row = button('', () => play(index), 'monthly-playlist-row');
-      row.setAttribute('aria-label', 'Play ' + track.title);
+      row.setAttribute('aria-label', (isLocalTrack(track) ? 'Play ' : 'Open ') + track.title);
       row.setAttribute('aria-pressed', String(index === selected && !audio.paused));
       const length = index === selected && Number.isFinite(audio.duration) ? audio.duration : track.duration;
       const art = trackRowArtwork(index + 1, track.title, track.artist, time(length));
@@ -205,7 +215,9 @@ function createMusicWindow({ container, monthKey, records, add, edit, remove, cl
     spot(frame, 'Stop', 177, 489, 32, 32, stop).disabled = !audio.getAttribute('src');
     spot(frame, 'Previous track', 218, 489, 38, 32, () => play(selected - 1)).disabled = selected < 1;
     const playing = !audio.paused && !audio.ended;
-    const transport = spot(frame, playing ? 'Stop playback' : 'Play track', 271.78, 484.10, 48, 44,
+    const transportLabel = playing ? 'Stop playback' : playlist[selected] && !isLocalTrack(playlist[selected])
+      ? 'Open track in new tab' : 'Play track';
+    const transport = spot(frame, transportLabel, 271.78, 484.10, 48, 44,
       () => playing ? stop() : play(selected));
     transport.disabled = !playlist.length;
     transport.append(image('assets/music-transport-' + (playing ? 'stop' : 'play') + '.svg', 'music-transport-icon ' + (playing ? 'music-transport-stop' : 'music-transport-play')));
@@ -227,6 +239,7 @@ function createMusicWindow({ container, monthKey, records, add, edit, remove, cl
     const volume = make('input', '', 'music-volume');
     volume.type = 'range'; volume.min = 0; volume.max = 100; volume.value = Math.round(audio.volume * 100);
     volume.setAttribute('aria-label', 'Volume');
+    volume.disabled = !isLocalTrack(playlist[selected]);
     volume.oninput = () => { audio.volume = Number(volume.value) / 100; };
     frame.append(volume);
     container.replaceChildren(frame);

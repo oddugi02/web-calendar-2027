@@ -12,4 +12,4 @@ Open http://127.0.0.1:8000/index.html for local testing. Events and listening re
 
 See [Monthly music setup](docs/music-setup.md) for the playlist and Listening Log.
 
-The public build does not include the local monthly audio collection. Its Listening Log is fully usable.
+The public build lists the same monthly selections and opens a music service in a new tab. Verified catalog entries link directly to the track or official soundtrack playlist. Other entries open an exact-title search. The public build does not host the local audio files.
