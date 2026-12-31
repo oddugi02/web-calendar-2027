@@ -265,7 +265,7 @@
 .music-example-rating img { width:19.6%; max-width:19.6%; }
 .music-source-caption .music-rating-preview { justify-self:center; max-width:78%; }
 .music-source-caption .music-rating-preview img { width:10px; }
-.music-transport-icon { display:block; position:absolute; width:54%; height:60%; left:25%; top:21%; pointer-events:none; }
+.music-transport-icon { display:block; position:absolute; width:54%; height:60%; left:50%; top:50%; transform:translate(-50%,-50%); pointer-events:none; }
 .music-frame .music-volume {
   appearance:none; opacity:1; left:71.65%; top:90.2%; width:19.6%; height:3%;
   background:transparent; cursor:inherit;
@@ -332,3 +332,67 @@
 .music-inline-track .music-example-rating {
   top:23%; left:65.58cqw; width:10.8cqw; height:2.27cqw;
 }
+
+.monthly-music-content {
+  position:absolute; inset:25% 2.65% 17%; overflow:auto; border-radius:0 0 1.4cqw 1.4cqw;
+  background:#fff; color:#183651; padding:3cqw 4cqw; scrollbar-color:#78aad0 #eff7fa;
+  font:700 clamp(10px,2.4cqw,15px) FrutigerLTStd-Bold,'Frutiger LT Std',Frutiger,'Segoe UI',sans-serif;
+}
+.monthly-music-content p { margin:0 0 .55em; }
+.monthly-current { display:grid; grid-template-columns:18% 1fr; gap:4cqw; align-items:start; padding:4cqw; }
+.monthly-current h3 { margin:0 0 .4em; }
+.monthly-track-icon { width:100%; height:auto; object-fit:contain; }
+.monthly-playlist-row,.monthly-log-row {
+  display:grid; align-items:center; gap:1.5cqw; width:100%; padding:1.2cqw 0;
+  border:0; border-bottom:1px solid #dae9f0; background:white; color:inherit; font:inherit; text-align:start;
+}
+.monthly-playlist-row { grid-template-columns:3cqw 4cqw minmax(0,1.4fr) minmax(0,1fr) 7cqw; }
+.monthly-playlist-row > :is(strong,span) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.monthly-playlist-row[aria-pressed=true] { background:#e6f5fd; }
+.monthly-log-row { grid-template-columns:minmax(0,1fr) auto; overflow-wrap:anywhere; }
+.monthly-log-actions { margin-bottom:1cqw; }
+.monthly-log-note { white-space:pre-wrap; }
+.monthly-music-clock { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.monthly-music-content:has(.monthly-playlist-row) { padding-inline:0; }
+.monthly-playlist-row { display:block; height:5.057cqw; padding:0; border:0; }
+.monthly-playlist-row svg { display:block; width:94.57cqw; height:100%; pointer-events:none; }
+
+/* Keep the original SVG's player field and Library breadcrumb visible. */
+.monthly-music-content.monthly-view-now { inset:0; padding:0; background:transparent; pointer-events:none; overflow:hidden; }
+.monthly-view-now > p { position:absolute; left:55%; top:36%; max-width:36%; }
+.monthly-music-content.monthly-view-playlist {
+  left:2.62%; right:2.62%; top:35.05%; bottom:17.1%;
+  padding:0; background:transparent; border-radius:0 0 1.3cqw 1.3cqw;
+}
+.monthly-view-playlist > p { padding:0 3cqw; }
+.music-transport-icon.music-transport-play { left:54.5%; }
+.monthly-log-breadcrumb {
+  position:absolute; left:2.54%; top:24.27%; width:94.74%; height:8.33%;
+  pointer-events:none;
+}
+.monthly-music-content.monthly-view-log { top:32.6%; }
+.monthly-record-button {
+  display:block; width:min(46.52cqw,100%); margin-inline-start:9.5cqw;
+  padding:0; border:0; background:transparent; text-align:start;
+}
+.monthly-record-art { display:block; width:100%; height:auto; }
+.monthly-music-content.monthly-view-log { padding-inline:0; }
+.monthly-log-row { display:block; padding:0; border:0; }
+.monthly-log-line { position:relative; height:5.057cqw; }
+.monthly-log-line > svg { display:block; width:94.57cqw; height:100%; pointer-events:none; }
+.monthly-log-controls { position:absolute; right:2cqw; inset-block:0; display:flex; align-items:center; gap:.6cqw; }
+.monthly-log-control {
+  border:0; padding:.25em .45em; border-radius:2px; background:transparent; color:#245579;
+  font:700 clamp(9px,1.9cqw,12px) FrutigerLTStd-Bold,'Frutiger LT Std',Frutiger,sans-serif;
+}
+.monthly-log-control:hover { background:#e7f5fc; }
+.monthly-view-log .monthly-log-note {
+  color:#526779; padding:0 2cqw .45em 20.95cqw; overflow:hidden;
+  font:700 2.2077cqw/1.35 FrutigerLTStd-Bold,"Frutiger LT Std","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+}
+.monthly-log-note > span {
+  display:block; width:204.08%; transform:scaleX(.49); transform-origin:left;
+  overflow-wrap:anywhere;
+}
+.monthly-log-actions + p { padding-inline:3cqw; }
+.monthly-record-button { margin-inline-start:13.5cqw; }

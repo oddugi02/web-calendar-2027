@@ -223,7 +223,7 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
   </dialog>
   <div id="aeroNotice" role="status" style="position:absolute;left:12px;bottom:20px"></div>
 </section>
-<script src="spotify-catalog.js"></script>
+<script src="monthly-playlists.js"></script>
 <script src="music-window.js"></script>
 <script src="archive-shell.js"></script>
 <script>
@@ -650,9 +650,11 @@ for (let index = 0; index < monthLayouts.length; index += 1) {
 previousMonth.onclick = () => openMonth(currentMonth - 1, false);
 nextMonth.onclick = () => openMonth(currentMonth + 1, false);
 monthClose.onclick = closeMonth;
-monthView.onkeydown = event => {
-  if (event.key === 'Escape') closeMonth();
-};
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  }
+});
 
 get('logout').onclick = () => {
   desktop.inert = true;
@@ -669,7 +671,6 @@ function closeDialog(restoreFocus = true) {
 get('cancel').onclick = () => closeDialog();
 get('close').onclick = () => closeDialog();
 dialog.onkeydown = event => {
-  if (event.key === 'Escape') closeDialog();
   if (event.key !== 'Tab') return;
   const buttons = [...dialog.querySelectorAll('button')];
   const next = (buttons.indexOf(document.activeElement) + (event.shiftKey ? 2 : 1)) % 3;

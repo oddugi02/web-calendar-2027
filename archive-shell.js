@@ -28,27 +28,14 @@ function createArchiveShell({ monthName }) {
     }
   } catch {}
   const fieldsByType = {
-    Music: [['creator', 'Artist'], ['link', 'Track link', 'url'], ['youtubeLink', 'Official YouTube or YouTube Music link', 'url'], ['image', 'Album cover', 'file'], ['duration', 'Length in seconds', 'number'], ['year', 'Release year', 'number'], ['genre', 'Genre']],
+    Music: [['creator', 'Artist']],
     Image: [['image', 'Photo', 'file']],
     Book: [['creator', 'Author'], ['status', 'Reading status', 'select'], ['image', 'Book cover', 'file'], ['link', 'Book link', 'url']],
     Movie: [['creator', 'Director'], ['rating', 'Rating (1–5)', 'number'], ['image', 'Poster', 'file'], ['link', 'Trailer link', 'url']],
     Memo: []
   };
   const bookStatuses = ['Reading', 'Finished', 'Wishlist'];
-  const musicRankKey = 'web-calendar-2027.music-ranks';
   const musicRecords = () => saved.filter(item => item.type === 'Music' && item.monthKey === monthKey() && !item.deleted);
-  const normalizeTrack = value => (value || '').normalize('NFKC').trim().toLowerCase();
-  function sameTrack(a, b) {
-    if (a.id === b.id) return true;
-    if (a.spotifyId && b.spotifyId) return a.spotifyId === b.spotifyId;
-    const artist = normalizeTrack(a.creator);
-    if (!artist || artist !== normalizeTrack(b.creator)) return false;
-    const title = track => {
-      const name = normalizeTrack(track.title);
-      return artist === 'kana-boon' && name === 'silhouette' ? 'シルエット' : name;
-    };
-    return title(a) === title(b);
-  }
   let editor, month, active, z = 0;
   let sound = true, context;
 
@@ -233,34 +220,7 @@ function createArchiveShell({ monthName }) {
           }
           return true;
         },
-        readRating: (track, defaultRating = 0) => {
-          const matches = musicRecords().filter(item => sameTrack(item, track));
-          const stored = matches.find(item => item.id === track.id) || matches.find(item => Object.hasOwn(item, 'rating'));
-          const rating = stored ? stored.rating : track.rating;
-          return rating === undefined ? defaultRating : Number(rating) || 0;
-        },
-        rateTrack: (track, rating) => {
-          const matches = new Set(musicRecords().filter(item => sameTrack(item, track)));
-          return persist(matches.size
-            ? saved.map(item => matches.has(item) ? { ...item, rating } : item)
-            : [...saved, { ...track, type:'Music', monthKey:monthKey(), rating }]);
-        },
-        importTrack: track => !musicRecords().some(item => item.spotifyId === track.spotifyId) &&
-          persist([...saved, { ...track, id: crypto.randomUUID(), type:'Music', monthKey:monthKey() }]),
-        readRanks: () => {
-          try {
-            const ranks = JSON.parse(localStorage.getItem(musicRankKey + monthKey()));
-            if (Array.isArray(ranks) && ranks.length === 3) {
-              const available = new Set(musicRecords().map(record => record.id));
-              return ranks.map(id => available.has(id) ? id : '');
-            }
-          } catch {}
-          return ['', '', ''];
-        },
-        saveRanks: ranks => {
-          try { localStorage.setItem(musicRankKey + monthKey(), JSON.stringify(ranks)); return true; }
-          catch { return false; }
-        }
+
       });
     }
     renderLibrary(category);
@@ -433,12 +393,7 @@ function createArchiveShell({ monthName }) {
         monthKey: monthKey(), title, coverUrl, date: fields.get('date') || null,
         note: fields.get('note'), creator: fields.get('creator') || '', link,
         status: fields.get('status') || '', rating: Number(fields.get('rating')) || null };
-      if (request.category === 'Music') {
-        record.durationMs = Number(fields.get('duration')) * 1000 || null;
-        record.year = fields.get('year') || '';
-        record.genre = fields.get('genre') || '';
-        record.youtubeLink = String(fields.get('youtubeLink') || '').trim();
-      }
+
       const next = request.record ? saved.map(item => item.id === record.id ? record : item) : [...saved, record];
       if (!persist(next)) {
         status.textContent = 'Browser storage is full or unavailable.';
@@ -500,12 +455,7 @@ function createArchiveShell({ monthName }) {
     root.hidden = true;
   }
 
-  root.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !dialog.open && active) {
-      event.preventDefault();
-      windows.get(active)?.header.querySelector('.aero-controls button:last-child')?.click();
-    }
-  });
+  dialog.addEventListener('cancel', event => event.preventDefault());
 
   return {
     reset,

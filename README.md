@@ -8,6 +8,8 @@ Open the deployed site or serve this folder locally.
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open http://127.0.0.1:8000/index.html for local testing. Events, music records, and Top3 rankings are stored in the current browser profile. Storage is separate for local and deployed URLs.
+Open http://127.0.0.1:8000/index.html for local testing. Events and listening records are stored in the current browser profile. Storage is separate for local and deployed URLs.
 
-See [Music setup](docs/music-setup.md) for Spotify app registration and playback requirements. The Spotify redirect URI must match the exact URL used to open the calendar.
+See [Monthly music setup](docs/music-setup.md) for the playlist and Listening Log.
+
+The public build does not include the local monthly audio collection. Its Listening Log is fully usable.
